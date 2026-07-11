@@ -11,7 +11,7 @@ from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 # НАСТРОЙКИ
 # ============================================
 
-# Токен читается из переменной окружения TOKEN (безопасно для Bothost)
+# Токен читается из переменной окружения TOKEN
 BOT_TOKEN = os.getenv("TOKEN")
 if not BOT_TOKEN:
     raise ValueError("Токен не найден! Установите переменную окружения TOKEN.")
@@ -51,7 +51,6 @@ def init_db():
     ''')
     cur.execute("INSERT OR IGNORE INTO jackpot (id, total_coins) VALUES (1, 0)")
     
-    # Добавляем комиссионный баланс для админа
     cur.execute('''
         CREATE TABLE IF NOT EXISTS admin_balance (
             id INTEGER PRIMARY KEY CHECK (id=1),
@@ -309,7 +308,9 @@ async def profile(callback: types.CallbackQuery):
     
     win_rate = round((user['total_wins'] / user['total_spins'] * 100) if user['total_spins'] > 0 else 0, 1)
     
-    ref_link = f"https://t.me/{bot.username}?start={user['user_id']}"
+    # Исправлено: получаем username бота через get_me()
+    me = await bot.get_me()
+    ref_link = f"https://t.me/{me.username}?start={user['user_id']}"
     
     await callback.message.edit_text(
         f"📊 **ТВОЙ ПРОФИЛЬ**\n\n"
@@ -344,7 +345,8 @@ async def back(callback: types.CallbackQuery):
 async def main():
     init_db()
     print("🚀 Бот запущен!")
-    print(f"📱 Имя бота: @{bot.username}")
+    me = await bot.get_me()
+    print(f"📱 Имя бота: @{me.username}")
     await dp.start_polling(bot)
 
 if __name__ == "__main__":
