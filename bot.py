@@ -16,6 +16,9 @@ BOT_TOKEN = os.getenv("TOKEN")
 if not BOT_TOKEN:
     raise ValueError("Токен не найден! Установите переменную окружения TOKEN.")
 
+# ID админа (укажите свой Telegram ID)
+ADMIN_ID = 5041983815  # ЗАМЕНИТЕ НА СВОЙ ID!
+
 # Настройки добычи
 MINE_INTERVAL = 7200  # 2 часа
 MINE_MIN = 1
@@ -345,6 +348,101 @@ async def main():
     me = await bot.get_me()
     print(f"📱 Имя бота: @{me.username}")
     await dp.start_polling(bot)
+
+# ============================================
+# АДМИН-КОМАНДЫ
+# ============================================
+
+@dp.message(Command("admin"))
+async def admin_panel(message: types.Message):
+    """Показывает статистику для админа"""
+    if message.from_user.id != ADMIN_ID:
+        await message.answer("⛔ Доступ запрещён")
+        return
+    
+    # Статистика
+    conn = sqlite3.connect('slots.db')
+    cur = conn.cursor()
+    
+    cur.execute("SELECT COUNT(*) FROM users")
+    total_users = cur.fetchone()[0]
+    
+    cur.execute("SELECT SUM(coins) FROM users")
+    total_coins = cur.fetchone()[0] or 0
+    
+    jackpot = get_jackpot()
+    
+    cur.execute("SELECT commission_coins FROM admin_balance WHERE id = 1")
+    commission = cur.fetchone()[0] or 0
+    conn.close()
+    
+    await message.answer(
+        f"📊 **АДМИН-ПАНЕЛЬ**\n\n"
+        f"👥 Пользователей: {total_users}\n"
+        f"💰 Монет в системе: {total_coins}\n"
+        f"🏆 Джекпот: {jackpot}\n"
+        f"💼 Комиссия: {commission} монет\n"
+        f"📈 Примерный доход: {commission * 0.01:.2f} Stars",
+    )
+
+@dp.message(Command("add_coins"))
+async def add_coins_admin(message: types.Message):
+    """Начисляет монеты пользователю: /add_coins [user_id] [amount]"""
+    if message.from_user.id != ADMIN_ID:
+        await message.answer("⛔ Доступ запрещён")
+        return
+    
+    args = message.text.split()
+    if len(args) != 3:
+        await message.answer("❌ Используй: `/add_coins [user_id] [amount]`")
+        return
+    
+    try:
+        user_id = int(args[1])
+        amount = int(args[2])
+    except ValueError:
+        await message.answer("❌ ID и сумма должны быть числами")
+        return
+    
+    update_coins(user_id, amount)
+    await message.answer(f"✅ Начислено {amount} монет пользователю {user_id}")
+
+@dp.message(Command("reset_jackpot"))
+async def reset_jackpot_admin(message: types.Message):
+    """Сбрасывает джекпот"""
+    if message.from_user.id != ADMIN_ID:
+        await message.answer("⛔ Доступ запрещён")
+        return
+    
+    reset_jackpot()
+    await message.answer("✅ Джекпот сброшен до 0")
+
+@dp.message(Command("convert"))
+async def convert_commission_admin(message: types.Message):
+    """Конвертирует комиссионные монеты в Stars (1 монета = 0.01 Star)"""
+    if message.from_user.id != ADMIN_ID:
+        await message.answer("⛔ Доступ запрещён")
+        return
+    
+    conn = sqlite3.connect('slots.db')
+    cur = conn.cursor()
+    cur.execute("SELECT commission_coins FROM admin_balance WHERE id = 1")
+    coins = cur.fetchone()[0] or 0
+    
+    if coins == 0:
+        await message.answer("💡 Нет комиссионных монет для конвертации")
+        conn.close()
+        return
+    
+    stars = coins * 0.01
+    cur.execute("UPDATE admin_balance SET commission_coins = 0 WHERE id = 1")
+    conn.commit()
+    conn.close()
+    
+    await message.answer(
+        f"✅ Конвертировано {stars:.2f} Stars\n"
+        f"💰 Комиссионный баланс обнулён (было {coins} монет)"
+    )
 
 if __name__ == "__main__":
     asyncio.run(main())
