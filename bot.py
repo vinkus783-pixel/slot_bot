@@ -186,7 +186,6 @@ async def start(message: types.Message):
         f"🏆 Джекпот: {jackpot} монет\n\n"
         f"Выбери действие:",
         reply_markup=main_keyboard(),
-        parse_mode="Markdown"
     )
 
 @dp.callback_query(F.data == "spin_menu")
@@ -322,7 +321,6 @@ async def profile(callback: types.CallbackQuery):
         f"🔗 Твоя реферальная ссылка:\n{ref_link}\n"
         f"Приведи друга и получи 20 монет!",
         reply_markup=main_keyboard(),
-        parse_mode="Markdown"
     )
     await callback.answer()
 
@@ -335,7 +333,6 @@ async def back(callback: types.CallbackQuery):
         f"💰 Баланс: {user['coins']} монет\n"
         f"🏆 Джекпот: {jackpot} монет",
         reply_markup=main_keyboard(),
-        parse_mode="Markdown"
     )
 
 # ============================================
